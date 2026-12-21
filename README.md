@@ -1,5 +1,7 @@
 # Insurance MIS Reporting Portal
 
+## [Open the live application](https://amansingh080705.github.io/insurance-mis-portal/)
+
 A modular React + TypeScript + Vite web application for processing Insurance MIS Excel workbooks (`MIS Report` sheet), analyzing commissions and insurer/sector performance, inspecting customer policy histories, and exporting reconciled `.xlsx` reports.
 
 ## Key Features
