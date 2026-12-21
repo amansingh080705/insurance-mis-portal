@@ -232,7 +232,7 @@ body {
 
 .filter-search-icon {
   position: absolute;
-  left: 0.75rem;
+  right: 0.75rem;
   z-index: 1;
   pointer-events: none;
   color: var(--text-muted);
@@ -240,7 +240,7 @@ body {
 
 .filter-search input {
   width: 100%;
-  padding: 0.5rem 0.75rem 0.5rem 2.55rem;
+  padding: 0.5rem 2.55rem 0.5rem 0.75rem;
   border: 1px solid var(--border);
   border-radius: 7px;
   font-size: 0.88rem;
