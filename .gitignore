@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-zips/
+coverage/
+*.xlsx
+*.xls
+.DS_Store
+.env
+.env.*
+!.env.example
