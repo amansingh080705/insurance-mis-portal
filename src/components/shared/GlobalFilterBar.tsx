@@ -8,8 +8,6 @@ interface GlobalFilterBarProps {
     locations: string[];
     insuranceCompanies: string[];
     sectors: string[];
-    taskTypes: string[];
-    bookingMonths: string[];
   };
   onChange: (next: GlobalFilters) => void;
   onReset: () => void;
@@ -74,48 +72,6 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
             </option>
           ))}
         </select>
-
-        <select
-          aria-label="Filter by Task Type"
-          value={filters.taskType}
-          onChange={(e) => update({ taskType: e.target.value })}
-        >
-          <option value="ALL">All Task Types</option>
-          {options.taskTypes.map((tt) => (
-            <option key={tt} value={tt}>
-              {tt}
-            </option>
-          ))}
-        </select>
-
-        <select
-          aria-label="Filter by Booking Month"
-          value={filters.bookingMonth}
-          onChange={(e) => update({ bookingMonth: e.target.value })}
-        >
-          <option value="ALL">All Booking Months</option>
-          {options.bookingMonths.map((bm) => (
-            <option key={bm} value={bm}>
-              {bm}
-            </option>
-          ))}
-        </select>
-
-        <input
-          type="date"
-          aria-label="Inception Date From"
-          value={filters.dateFrom}
-          onChange={(e) => update({ dateFrom: e.target.value })}
-          title="Inception Date From"
-        />
-
-        <input
-          type="date"
-          aria-label="Inception Date To"
-          value={filters.dateTo}
-          onChange={(e) => update({ dateTo: e.target.value })}
-          title="Inception Date To"
-        />
 
         <button type="button" className="btn btn-secondary btn-sm" onClick={onReset}>
           <RotateCcw size={14} />
