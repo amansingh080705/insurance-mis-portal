@@ -7,8 +7,6 @@ import type {
   DashboardKPIs,
   GlobalFilters,
   NormalizedMISRecord,
-  RankingMetric,
-  SectorPerformanceSummary,
 } from '../types/mis';
 import { getTodayStamp, sanitizeFilenamePart } from '../utils/formatters';
 
@@ -220,136 +218,29 @@ export function exportCommissionReport(params: {
 }
 
 export function exportPerformanceReport(params: {
-  ranking: RankingMetric;
-  kpis: DashboardKPIs;
-  companyPerformance: CompanyCommissionSummary[];
-  sectorPerformance: SectorPerformanceSummary[];
   companySectorComparison: CompanySectorComparisonRow[];
-  records: NormalizedMISRecord[];
   filters: GlobalFilters;
   currency: CurrencyConfig;
 }): string {
-  const {
-    ranking,
-    kpis,
-    companyPerformance,
-    sectorPerformance,
-    companySectorComparison,
-    records,
-    filters,
-    currency,
-  } = params;
+  const { companySectorComparison, filters, currency } = params;
   const rate = currency.rateFromINR;
   const wb = XLSX.utils.book_new();
-
-  const rankingLabel =
-    ranking === 'highestPayout' ? 'Highest Payout Amount' : 'Highest Policy Count';
-  const bestSector = sectorPerformance[0];
-  const meta = buildMetadataRows('Insurance MIS - Performance Report', filters, currency, [
-    ['Ranking Metric', rankingLabel],
-    [
-      'Best-Performing Sector',
-      bestSector
-        ? `${bestSector.sector} (${bestSector.distinctPolicies} policies, Payout ${(
-            bestSector.totalPayoutAmount * rate
-          ).toFixed(2)})`
-        : 'N/A',
-    ],
-  ]);
-
-  // Sheet 1: Insurer Performance
-  const insurerHeaders = [
-    'Rank',
+  const meta = buildMetadataRows('Insurance MIS - Performance Report', filters, currency);
+  const headers = [
     'Insurance Company',
-    'Distinct Policies',
-    'Total Payout Amount',
-    'Avg Payout / Policy',
+    'Line of Business',
+    'Number of Policies',
     'Total Net Premium',
-    'Total Gross Premium',
-    'Total POSP Amount',
   ];
-  const insurerRows = companyPerformance.map((c, idx) => [
-    idx + 1,
-    c.insuranceCompany,
-    c.distinctPolicies,
-    Number((c.totalPayoutAmount * rate).toFixed(2)),
-    Number((c.averagePayoutPerPolicy * rate).toFixed(2)),
-    Number((c.totalNetPremium * rate).toFixed(2)),
-    Number((c.totalGrossPremium * rate).toFixed(2)),
-    Number((c.totalPospAmount * rate).toFixed(2)),
+  const rows = companySectorComparison.map((row) => [
+    row.insuranceCompany,
+    row.sector,
+    row.distinctPolicies,
+    Number((row.totalNetPremium * rate).toFixed(2)),
   ]);
-  const totalsRow = [
-    '',
-    'TOTAL',
-    kpis.distinctPolicies,
-    Number((kpis.totalPayoutAmount * rate).toFixed(2)),
-    Number((kpis.averagePayoutPerPolicy * rate).toFixed(2)),
-    Number((kpis.totalNetPremium * rate).toFixed(2)),
-    Number((kpis.totalGrossPremium * rate).toFixed(2)),
-    Number((kpis.totalPospAmount * rate).toFixed(2)),
-  ];
-  const wsInsurer = XLSX.utils.aoa_to_sheet([...meta, insurerHeaders, ...insurerRows, totalsRow]);
-  applyTextAndNumberFormatting(wsInsurer, insurerHeaders, meta.length);
-  XLSX.utils.book_append_sheet(wb, wsInsurer, 'Insurer Performance');
-
-  // Sheet 2: Sector Performance
-  const sectorHeaders = [
-    'Rank',
-    'Sector (Line of Business)',
-    'Distinct Policies',
-    'Total Payout Amount',
-    'Avg Payout / Policy',
-    'Total Net Premium',
-    'Total Gross Premium',
-    'Total POSP Amount',
-  ];
-  const sectorRows = sectorPerformance.map((s, idx) => [
-    idx + 1,
-    s.sector,
-    s.distinctPolicies,
-    Number((s.totalPayoutAmount * rate).toFixed(2)),
-    Number((s.averagePayoutPerPolicy * rate).toFixed(2)),
-    Number((s.totalNetPremium * rate).toFixed(2)),
-    Number((s.totalGrossPremium * rate).toFixed(2)),
-    Number((s.totalPospAmount * rate).toFixed(2)),
-  ]);
-  const wsSector = XLSX.utils.aoa_to_sheet([...meta, sectorHeaders, ...sectorRows]);
-  applyTextAndNumberFormatting(wsSector, sectorHeaders, meta.length);
-  XLSX.utils.book_append_sheet(wb, wsSector, 'Sector Performance');
-
-  // Sheet 3: Company vs Sector Matrix
-  const matrixHeaders = [
-    'Insurance Company',
-    'Sector (Line of Business)',
-    'Distinct Policies',
-    'Total Payout Amount',
-    'Avg Payout / Policy',
-    'Total Net Premium',
-    'Total Gross Premium',
-    'Total POSP Amount',
-  ];
-  const matrixRows = companySectorComparison.map((m) => [
-    m.insuranceCompany,
-    m.sector,
-    m.distinctPolicies,
-    Number((m.totalPayoutAmount * rate).toFixed(2)),
-    Number((m.averagePayoutPerPolicy * rate).toFixed(2)),
-    Number((m.totalNetPremium * rate).toFixed(2)),
-    Number((m.totalGrossPremium * rate).toFixed(2)),
-    Number((m.totalPospAmount * rate).toFixed(2)),
-  ]);
-  const wsMatrix = XLSX.utils.aoa_to_sheet([...meta, matrixHeaders, ...matrixRows]);
-  applyTextAndNumberFormatting(wsMatrix, matrixHeaders, meta.length);
-  XLSX.utils.book_append_sheet(wb, wsMatrix, 'Company vs Sector');
-
-  // Sheet 4: Policy Details
-  const wsDetails = XLSX.utils.aoa_to_sheet([
-    ...meta,
-    POLICY_DETAIL_HEADERS,
-    ...records.map((r) => mapPolicyDetailRow(r, currency)),
-  ]);
-  applyTextAndNumberFormatting(wsDetails, POLICY_DETAIL_HEADERS, meta.length);
-  XLSX.utils.book_append_sheet(wb, wsDetails, 'Policy Details');
+  const worksheet = XLSX.utils.aoa_to_sheet([...meta, headers, ...rows]);
+  applyTextAndNumberFormatting(worksheet, headers, meta.length);
+  XLSX.utils.book_append_sheet(wb, worksheet, 'Company by LOB');
 
   const filename = `Performance_Report_${getTodayStamp()}.xlsx`;
   XLSX.writeFile(wb, filename);
