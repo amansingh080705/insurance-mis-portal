@@ -1,9 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import { DataTable, type ColumnDef } from '../../components/shared/DataTable';
 import { EmptyState } from '../../components/shared/EmptyState';
 import { ErrorBanner } from '../../components/shared/ErrorBanner';
 import { KpiCard } from '../../components/shared/KpiCard';
+import {
+  calculateCompanyCommissionSummaries,
+  calculateDashboardKPIs,
+} from '../../services/analyticsService';
 import { getCommissionReport } from '../../services/misDatabaseService';
 import { exportCommissionReport } from '../../services/excelExportService';
 import type {
@@ -16,7 +20,8 @@ import type {
 import { formatCurrency, formatNumber, formatPercent } from '../../utils/formatters';
 
 interface CommissionReportPageProps {
-  availableCompanies: string[];
+  availableCompanies?: string[];
+  records?: NormalizedMISRecord[];
   allRecordsCount: number;
   filters: GlobalFilters;
   currency: CurrencyConfig;
@@ -25,6 +30,7 @@ interface CommissionReportPageProps {
 
 export const CommissionReportPage: React.FC<CommissionReportPageProps> = ({
   availableCompanies,
+  records,
   allRecordsCount,
   filters,
   currency,
@@ -36,12 +42,35 @@ export const CommissionReportPage: React.FC<CommissionReportPageProps> = ({
   const [reportError, setReportError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
+  const clientCompanies = useMemo(
+    () =>
+      Array.from(new Set((records ?? []).map((record) => record.insuranceCompany))).sort((a, b) =>
+        a.localeCompare(b)
+      ),
+    [records]
+  );
+  const companyOptions = availableCompanies ?? clientCompanies;
   const effectiveCompany =
-    selectedCompany === 'ALL' || availableCompanies.includes(selectedCompany)
+    selectedCompany === 'ALL' || companyOptions.includes(selectedCompany)
       ? selectedCompany
       : 'ALL';
 
+  const clientReport = useMemo<CommissionReportSnapshot | null>(() => {
+    if (!records) return null;
+    const scopedRecords =
+      effectiveCompany === 'ALL'
+        ? records
+        : records.filter((record) => record.insuranceCompany === effectiveCompany);
+    return {
+      records: scopedRecords,
+      allRecordsCount: records.length,
+      kpis: calculateDashboardKPIs(scopedRecords),
+      companyComparison: calculateCompanyCommissionSummaries(scopedRecords),
+    };
+  }, [records, effectiveCompany]);
+
   useEffect(() => {
+    if (records) return;
     let isActive = true;
     setIsLoading(true);
     setReportError('');
@@ -60,7 +89,9 @@ export const CommissionReportPage: React.FC<CommissionReportPageProps> = ({
     return () => {
       isActive = false;
     };
-  }, [filters, effectiveCompany]);
+  }, [filters, effectiveCompany, records]);
+
+  const currentReport = records ? clientReport : report;
 
   if (allRecordsCount === 0) {
     return (
@@ -72,7 +103,7 @@ export const CommissionReportPage: React.FC<CommissionReportPageProps> = ({
     );
   }
 
-  if (isLoading || !report) {
+  if (!records && (isLoading || !currentReport)) {
     return (
       <div className="page-stack">
         <ErrorBanner message={reportError} />
@@ -83,7 +114,9 @@ export const CommissionReportPage: React.FC<CommissionReportPageProps> = ({
     );
   }
 
-  const { records: scopedRecords, kpis, companyComparison } = report;
+  if (!currentReport) return null;
+
+  const { records: scopedRecords, kpis, companyComparison } = currentReport;
 
   const comparisonColumns: ColumnDef<CompanyCommissionSummary>[] = [
     {
@@ -232,8 +265,8 @@ export const CommissionReportPage: React.FC<CommissionReportPageProps> = ({
             onChange={(e) => setSelectedCompany(e.target.value)}
             className="select-lg"
           >
-            <option value="ALL">Overall / All Companies ({availableCompanies.length})</option>
-            {availableCompanies.map((company) => (
+            <option value="ALL">Overall / All Companies ({companyOptions.length})</option>
+            {companyOptions.map((company) => (
               <option key={company} value={company}>
                 {company}
               </option>

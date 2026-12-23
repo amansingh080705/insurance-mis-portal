@@ -26,3 +26,7 @@
 - Persisted validated workbook imports transactionally and made repeat policy imports idempotent.
 - Replaced client-side report filtering and aggregates with authenticated SQL-backed database queries.
 - Added manual database backup, database integration tests, and schema/run documentation.
+
+## Current Deployment Modes
+- Localhost and Render use the authenticated React app with the Node.js API and SQLite persistence.
+- GitHub Pages selects the browser-only app at build time, with local workbook processing and no login/API dependency.

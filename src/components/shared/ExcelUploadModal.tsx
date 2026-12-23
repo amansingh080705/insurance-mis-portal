@@ -10,6 +10,7 @@ interface ExcelUploadModalProps {
   importSummary: ImportSummary | null;
   isLoading: boolean;
   error: string;
+  persistenceEnabled?: boolean;
 }
 
 export const ExcelUploadModal: React.FC<ExcelUploadModalProps> = ({
@@ -19,6 +20,7 @@ export const ExcelUploadModal: React.FC<ExcelUploadModalProps> = ({
   importSummary,
   isLoading,
   error,
+  persistenceEnabled = true,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -66,7 +68,9 @@ export const ExcelUploadModal: React.FC<ExcelUploadModalProps> = ({
             </p>
             <p className="dropzone-sub">
               Expected sheet: <strong>MIS Report</strong> (35 standard columns). The workbook is
-              validated in your browser and saved to this portal&apos;s SQLite database.
+              {persistenceEnabled
+                ? " validated in your browser and saved to this portal's SQLite database."
+                : ' validated and processed locally in your browser; it is not uploaded.'}
             </p>
             <input
               ref={inputRef}
@@ -90,7 +94,9 @@ export const ExcelUploadModal: React.FC<ExcelUploadModalProps> = ({
               <div className="import-status-row">
                 <CheckCircle2 size={18} className="text-emerald" />
                 <span>
-                  Saved <strong>{importSummary.fileName}</strong> to SQLite (Sheet:{' '}
+                  {persistenceEnabled ? 'Saved' : 'Processed'}{' '}
+                  <strong>{importSummary.fileName}</strong>
+                  {persistenceEnabled ? ' to SQLite' : ' locally'} (Sheet:{' '}
                   <code>{importSummary.sheetName}</code>) at {importSummary.importedAt}
                 </span>
               </div>

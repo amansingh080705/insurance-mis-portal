@@ -3,6 +3,7 @@ import { Download, Mail, MapPin, Phone, Search, User } from 'lucide-react';
 import { DataTable, type ColumnDef } from '../../components/shared/DataTable';
 import { EmptyState } from '../../components/shared/EmptyState';
 import { ErrorBanner } from '../../components/shared/ErrorBanner';
+import { groupCustomers, searchCustomers } from '../../services/analyticsService';
 import { getCustomerReport } from '../../services/misDatabaseService';
 import { exportCustomerPolicyReport } from '../../services/excelExportService';
 import type {
@@ -15,6 +16,7 @@ import type {
 import { formatCurrency, formatNumber, formatPercent } from '../../utils/formatters';
 
 interface CustomerPolicyReportPageProps {
+  records?: NormalizedMISRecord[];
   allRecordsCount: number;
   filters: GlobalFilters;
   currency: CurrencyConfig;
@@ -22,6 +24,7 @@ interface CustomerPolicyReportPageProps {
 }
 
 export const CustomerPolicyReportPage: React.FC<CustomerPolicyReportPageProps> = ({
+  records,
   allRecordsCount,
   filters,
   currency,
@@ -34,7 +37,16 @@ export const CustomerPolicyReportPage: React.FC<CustomerPolicyReportPageProps> =
   const [reportError, setReportError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
+  const clientGroups = useMemo(
+    () =>
+      records
+        ? searchCustomers(groupCustomers(records), customerQuery)
+        : null,
+    [records, customerQuery]
+  );
+
   useEffect(() => {
+    if (records) return;
     let isActive = true;
     setIsLoading(true);
     setReport(null);
@@ -57,9 +69,9 @@ export const CustomerPolicyReportPage: React.FC<CustomerPolicyReportPageProps> =
       isActive = false;
       window.clearTimeout(timeout);
     };
-  }, [filters, customerQuery]);
+  }, [filters, customerQuery, records]);
 
-  const filteredGroups = report?.customers ?? [];
+  const filteredGroups = clientGroups ?? report?.customers ?? [];
 
   const selectedCustomer: CustomerGroup | null = useMemo(() => {
     if (!filteredGroups.length) return null;
@@ -78,7 +90,7 @@ export const CustomerPolicyReportPage: React.FC<CustomerPolicyReportPageProps> =
     );
   }
 
-  if (isLoading || !report) {
+  if (!records && (isLoading || !report)) {
     return (
       <div className="page-stack">
         <ErrorBanner message={reportError} />

@@ -27,9 +27,9 @@ interface LayoutShellProps {
   importSummary: ImportSummary | null;
   currency: CurrencyConfig;
   onChangeCurrency: (code: CurrencyCode) => void;
-  authError: string;
-  user: AuthenticatedUser;
-  onLogout: () => Promise<void>;
+  authError?: string;
+  user?: AuthenticatedUser;
+  onLogout?: () => Promise<void>;
   children: React.ReactNode;
 }
 
@@ -107,25 +107,27 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
             ))}
           </select>
 
-          <div className="account-menu">
-            <span className="account-name" title={user.email}>
-              {user.fullName}
-            </span>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={async () => {
-                try {
-                  await onLogout();
-                } catch {
-                  return;
-                }
-              }}
-            >
-              <LogOut size={16} />
-              <span>Sign out</span>
-            </button>
-          </div>
+          {user && onLogout && (
+            <div className="account-menu">
+              <span className="account-name" title={user.email}>
+                {user.fullName}
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={async () => {
+                  try {
+                    await onLogout();
+                  } catch {
+                    return;
+                  }
+                }}
+              >
+                <LogOut size={16} />
+                <span>Sign out</span>
+              </button>
+            </div>
+          )}
 
           <button type="button" className="btn btn-primary" onClick={onOpenUpload}>
             <Upload size={16} />
@@ -158,8 +160,12 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
           </nav>
 
           <div className="sidebar-footer">
-            <p>SQLite Storage Active</p>
-            <small>Imported policies persist in your authenticated local database.</small>
+            <p>{user ? 'SQLite Storage Active' : 'Session Privacy Active'}</p>
+            <small>
+              {user
+                ? 'Imported policies persist in your authenticated local database.'
+                : 'Workbook processing and exports run in your browser.'}
+            </small>
           </div>
         </aside>
 

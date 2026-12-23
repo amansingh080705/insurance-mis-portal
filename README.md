@@ -4,6 +4,8 @@
 
 A modular React + TypeScript + Vite web application with a Node.js authentication server and SQLite database for processing Insurance MIS Excel workbooks (`MIS Report` sheet), analyzing commissions and insurer/sector performance, inspecting customer policy histories, and exporting reconciled `.xlsx` reports.
 
+The local and Render app keeps its login and SQLite-backed data. GitHub Pages uses a separate browser-only version without login or backend requests; workbook data stays in memory and is cleared when the page is refreshed or closed.
+
 ## Key Features
 - **Local Browser Excel Processing:** Upload `.xlsx` / `.xls` workbooks using SheetJS; no customer data is transmitted externally.
 - **Data Normalization & Validation:** Preserves 24-digit policy numbers and leading zeros as text, standardizes insurer capitalization, parses `DD-MM-YYYY` and Excel serial dates, and handles `49` placeholders safely in optional fields.
@@ -35,7 +37,7 @@ npm run dev
 ```
 Open the Vite URL shown in the terminal. The development command starts both the Vite client and authentication API. For a production build, run `npm run build` and then `npm start`; the server hosts the built portal and API on port `3001` (override with `PORT`). Set `NODE_ENV=production` on an HTTPS deployment to enable the Secure session-cookie flag. Accounts, sessions, imports, customers, insurers, and policies share `data/insurance-mis.sqlite`; database snapshots are saved under `data/backups/`. Both are excluded from the downloadable ZIP.
 
-The portal requires the Node.js server for authentication. GitHub Pages can host only the static client and does not run this API; deploy the built client and Node server together on a Node-capable host to use authentication in production. Do not expose the static build as a substitute for the authenticated server.
+The localhost portal uses the Node.js server for authentication and persistent data. The GitHub Pages build deliberately uses the no-login browser-only version because Pages cannot run the API. Deploy the full Node.js app to a Node-capable host, such as Render, when server-backed login and persistent data are needed.
 
 ## Deploying on Render
 The included [`render.yaml`](./render.yaml) configures a free Node web service that builds the client and serves the API. Connect this public repository in Render using its repository URL if GitHub App access is unavailable. Free instances do not include persistent SQLite storage: accounts and imported data may be lost on restarts, sleeps, or redeploys. Use a paid persistent disk only if durable hosted data is required, and keep SQLite to one service instance.

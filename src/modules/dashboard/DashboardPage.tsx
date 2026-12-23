@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Building2,
   Coins,
@@ -11,6 +11,11 @@ import {
 import { DataTable, type ColumnDef } from '../../components/shared/DataTable';
 import { EmptyState } from '../../components/shared/EmptyState';
 import { KpiCard } from '../../components/shared/KpiCard';
+import {
+  calculateCompanyCommissionSummaries,
+  calculateDashboardKPIs,
+  calculatePerformanceAnalytics,
+} from '../../services/analyticsService';
 import type {
   CompanyCommissionSummary,
   CurrencyConfig,
@@ -25,9 +30,9 @@ interface DashboardPageProps {
   records: NormalizedMISRecord[];
   allRecordsCount: number;
   importSummary: ImportSummary | null;
-  kpis: DashboardKPIs;
-  topCompanies: CompanyCommissionSummary[];
-  sectorPerformance: SectorPerformanceSummary[];
+  kpis?: DashboardKPIs;
+  topCompanies?: CompanyCommissionSummary[];
+  sectorPerformance?: SectorPerformanceSummary[];
   currency: CurrencyConfig;
   onOpenUpload: () => void;
 }
@@ -42,6 +47,18 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   currency,
   onOpenUpload,
 }) => {
+  const dashboardKpis = useMemo(() => kpis ?? calculateDashboardKPIs(records), [kpis, records]);
+  const leadingCompanies = useMemo(
+    () => topCompanies ?? calculateCompanyCommissionSummaries(records).slice(0, 5),
+    [records, topCompanies]
+  );
+  const leadingSectors = useMemo(
+    () =>
+      sectorPerformance ??
+      calculatePerformanceAnalytics(records, 'highestPayout').sectorPerformance.slice(0, 5),
+    [records, sectorPerformance]
+  );
+
   if (allRecordsCount === 0) {
     return (
       <EmptyState
@@ -126,47 +143,47 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       <div className="kpi-grid">
         <KpiCard
           label="Total Distinct Policies"
-          value={formatNumber(kpis.distinctPolicies)}
-          subtitle={`${formatNumber(kpis.totalRecords)} filtered records`}
+          value={formatNumber(dashboardKpis.distinctPolicies)}
+          subtitle={`${formatNumber(dashboardKpis.totalRecords)} filtered records`}
           accent="blue"
           icon={<FileCheck2 size={18} />}
         />
         <KpiCard
           label="Total Payout Amount"
-          value={formatCurrency(kpis.totalPayoutAmount, currency)}
-          subtitle={`Avg ${formatCurrency(kpis.averagePayoutPerPolicy, currency)} / policy`}
+          value={formatCurrency(dashboardKpis.totalPayoutAmount, currency)}
+          subtitle={`Avg ${formatCurrency(dashboardKpis.averagePayoutPerPolicy, currency)} / policy`}
           accent="emerald"
           icon={<Coins size={18} />}
         />
         <KpiCard
           label="Total Insurers"
-          value={formatNumber(kpis.totalInsurers)}
+          value={formatNumber(dashboardKpis.totalInsurers)}
           subtitle="Normalized insurance providers"
           accent="violet"
           icon={<Building2 size={18} />}
         />
         <KpiCard
           label="Total Sectors"
-          value={formatNumber(kpis.totalSectors)}
+          value={formatNumber(dashboardKpis.totalSectors)}
           subtitle="Distinct Lines of Business"
           accent="amber"
           icon={<Layers size={18} />}
         />
         <KpiCard
           label="Total Net Premium"
-          value={formatCurrency(kpis.totalNetPremium, currency)}
+          value={formatCurrency(dashboardKpis.totalNetPremium, currency)}
           accent="slate"
           icon={<TrendingUp size={18} />}
         />
         <KpiCard
           label="Total Gross Premium"
-          value={formatCurrency(kpis.totalGrossPremium, currency)}
+          value={formatCurrency(dashboardKpis.totalGrossPremium, currency)}
           accent="slate"
           icon={<ShieldCheck size={18} />}
         />
         <KpiCard
           label="Total POSP Amount"
-          value={formatCurrency(kpis.totalPospAmount, currency)}
+          value={formatCurrency(dashboardKpis.totalPospAmount, currency)}
           subtitle="Tracked separately from Payout Amount"
           accent="violet"
           icon={<Wallet size={18} />}
@@ -177,7 +194,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <div className="card">
           <h3>Top Insurers by Payout</h3>
           <div className="mini-list">
-            {topCompanies.map((c) => (
+            {leadingCompanies.map((c) => (
               <div key={c.insuranceCompany} className="mini-list-row">
                 <div>
                   <strong>{c.insuranceCompany}</strong>
@@ -194,7 +211,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <div className="card">
           <h3>Sectors (Line of Business)</h3>
           <div className="mini-list">
-            {sectorPerformance.map((s) => (
+            {leadingSectors.map((s) => (
               <div key={s.sector} className="mini-list-row">
                 <div>
                   <strong>{s.sector}</strong>
