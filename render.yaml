@@ -2,14 +2,10 @@ services:
   - type: web
     name: insurance-mis-portal
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm ci && npm run build
     startCommand: npm start
     healthCheckPath: /
     envVars:
       - key: NODE_ENV
         value: production
-    disk:
-      name: insurance-mis-data
-      mountPath: /opt/render/project/src/data
-      sizeGB: 1
