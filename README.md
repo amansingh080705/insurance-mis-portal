@@ -37,6 +37,9 @@ Open the Vite URL shown in the terminal. The development command starts both the
 
 The portal requires the Node.js server for authentication. GitHub Pages can host only the static client and does not run this API; deploy the built client and Node server together on a Node-capable host to use authentication in production. Do not expose the static build as a substitute for the authenticated server.
 
+## Deploying on Render
+The included [`render.yaml`](./render.yaml) configures a Node web service that builds the client, serves the API, and mounts a persistent disk at `data/` for SQLite. Connect this repository in Render and review the service and disk pricing before creating the service; the Blueprint uses a paid service plan so SQLite data survives restarts and deploys. Keep the service to one instance when using SQLite.
+
 ## Running Tests & Production Build
 ```bash
 npm test
