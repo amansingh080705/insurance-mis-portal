@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import {
   Building2,
   Coins,
@@ -11,18 +11,23 @@ import {
 import { DataTable, type ColumnDef } from '../../components/shared/DataTable';
 import { EmptyState } from '../../components/shared/EmptyState';
 import { KpiCard } from '../../components/shared/KpiCard';
-import {
-  calculateCompanyCommissionSummaries,
-  calculateDashboardKPIs,
-  calculatePerformanceAnalytics,
-} from '../../services/analyticsService';
-import type { CurrencyConfig, ImportSummary, NormalizedMISRecord } from '../../types/mis';
+import type {
+  CompanyCommissionSummary,
+  CurrencyConfig,
+  DashboardKPIs,
+  ImportSummary,
+  NormalizedMISRecord,
+  SectorPerformanceSummary,
+} from '../../types/mis';
 import { formatCurrency, formatNumber } from '../../utils/formatters';
 
 interface DashboardPageProps {
   records: NormalizedMISRecord[];
   allRecordsCount: number;
   importSummary: ImportSummary | null;
+  kpis: DashboardKPIs;
+  topCompanies: CompanyCommissionSummary[];
+  sectorPerformance: SectorPerformanceSummary[];
   currency: CurrencyConfig;
   onOpenUpload: () => void;
 }
@@ -31,19 +36,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   records,
   allRecordsCount,
   importSummary,
+  kpis,
+  topCompanies,
+  sectorPerformance,
   currency,
   onOpenUpload,
 }) => {
-  const kpis = useMemo(() => calculateDashboardKPIs(records), [records]);
-  const topCompanies = useMemo(
-    () => calculateCompanyCommissionSummaries(records).slice(0, 5),
-    [records]
-  );
-  const { sectorPerformance } = useMemo(
-    () => calculatePerformanceAnalytics(records, 'highestPayout'),
-    [records]
-  );
-
   if (allRecordsCount === 0) {
     return (
       <EmptyState

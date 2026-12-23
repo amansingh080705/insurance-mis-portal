@@ -1,15 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import { DataTable, type ColumnDef } from '../../components/shared/DataTable';
 import { EmptyState } from '../../components/shared/EmptyState';
+import { ErrorBanner } from '../../components/shared/ErrorBanner';
 import { KpiCard } from '../../components/shared/KpiCard';
-import {
-  calculateCompanyCommissionSummaries,
-  calculateDashboardKPIs,
-} from '../../services/analyticsService';
+import { getCommissionReport } from '../../services/misDatabaseService';
 import { exportCommissionReport } from '../../services/excelExportService';
 import type {
   CompanyCommissionSummary,
+  CommissionReportSnapshot,
   CurrencyConfig,
   GlobalFilters,
   NormalizedMISRecord,
@@ -17,7 +16,7 @@ import type {
 import { formatCurrency, formatNumber, formatPercent } from '../../utils/formatters';
 
 interface CommissionReportPageProps {
-  records: NormalizedMISRecord[];
+  availableCompanies: string[];
   allRecordsCount: number;
   filters: GlobalFilters;
   currency: CurrencyConfig;
@@ -25,7 +24,7 @@ interface CommissionReportPageProps {
 }
 
 export const CommissionReportPage: React.FC<CommissionReportPageProps> = ({
-  records,
+  availableCompanies,
   allRecordsCount,
   filters,
   currency,
@@ -33,28 +32,35 @@ export const CommissionReportPage: React.FC<CommissionReportPageProps> = ({
 }) => {
   const [selectedCompany, setSelectedCompany] = useState<string>('ALL');
   const [exportMessage, setExportMessage] = useState<string>('');
-
-  const availableCompanies = useMemo(() => {
-    return Array.from(new Set(records.map((r) => r.insuranceCompany))).sort((a, b) =>
-      a.localeCompare(b)
-    );
-  }, [records]);
+  const [report, setReport] = useState<CommissionReportSnapshot | null>(null);
+  const [reportError, setReportError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
   const effectiveCompany =
     selectedCompany === 'ALL' || availableCompanies.includes(selectedCompany)
       ? selectedCompany
       : 'ALL';
 
-  const scopedRecords = useMemo(() => {
-    if (effectiveCompany === 'ALL') return records;
-    return records.filter((r) => r.insuranceCompany === effectiveCompany);
-  }, [records, effectiveCompany]);
-
-  const kpis = useMemo(() => calculateDashboardKPIs(scopedRecords), [scopedRecords]);
-  const companyComparison = useMemo(
-    () => calculateCompanyCommissionSummaries(scopedRecords),
-    [scopedRecords]
-  );
+  useEffect(() => {
+    let isActive = true;
+    setIsLoading(true);
+    setReportError('');
+    getCommissionReport(filters, effectiveCompany)
+      .then((result) => {
+        if (isActive) setReport(result);
+      })
+      .catch((err: unknown) => {
+        if (isActive) {
+          setReportError(err instanceof Error ? err.message : 'Could not load commission data.');
+        }
+      })
+      .finally(() => {
+        if (isActive) setIsLoading(false);
+      });
+    return () => {
+      isActive = false;
+    };
+  }, [filters, effectiveCompany]);
 
   if (allRecordsCount === 0) {
     return (
@@ -65,6 +71,19 @@ export const CommissionReportPage: React.FC<CommissionReportPageProps> = ({
       />
     );
   }
+
+  if (isLoading || !report) {
+    return (
+      <div className="page-stack">
+        <ErrorBanner message={reportError} />
+        <div className="table-empty">
+          {reportError || 'Loading commission report from SQLite…'}
+        </div>
+      </div>
+    );
+  }
+
+  const { records: scopedRecords, kpis, companyComparison } = report;
 
   const comparisonColumns: ColumnDef<CompanyCommissionSummary>[] = [
     {

@@ -1,13 +1,20 @@
 {
   "name": "insurance-mis-portal",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/dev.mjs",
+    "dev:client": "vite",
+    "dev:server": "node server/index.mjs",
+    "start": "node server/index.mjs",
+    "db:backup": "node scripts/backup-database.mjs",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run && node --test tests/auth.node.mjs tests/misDatabase.node.mjs",
     "test:watch": "vitest",
     "zip": "node scripts/create-zip.mjs"
   },

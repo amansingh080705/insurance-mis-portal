@@ -2,6 +2,13 @@
 
 All notable changes to the Insurance MIS Reporting Portal are documented in this file.
 
+## [1.1.0] - 2026-12-23
+### Added
+- Extended the existing SQLite authentication database with relational customers, insurance companies, policies, and Excel import history tables.
+- Added transactional, duplicate-safe Excel persistence and SQL-backed filtering, customer search, KPIs, commission, and performance reports.
+- Added authenticated data isolation, migration snapshots, and the `npm run db:backup` backup command.
+- Added database integration tests and schema documentation.
+
 ## [1.0.0] - Initial Complete Release
 ### Added
 - Central module registry (`src/registry/moduleRegistry.ts`) and modular architecture.

@@ -65,8 +65,8 @@ export const ExcelUploadModal: React.FC<ExcelUploadModalProps> = ({
               {isLoading ? 'Processing Excel workbook...' : 'Drag & drop your .xlsx or .xls file here'}
             </p>
             <p className="dropzone-sub">
-              Expected sheet: <strong>MIS Report</strong> (35 standard columns). Processed locally in
-              your browser session — no data leaves your device.
+              Expected sheet: <strong>MIS Report</strong> (35 standard columns). The workbook is
+              validated in your browser and saved to this portal&apos;s SQLite database.
             </p>
             <input
               ref={inputRef}
@@ -90,10 +90,18 @@ export const ExcelUploadModal: React.FC<ExcelUploadModalProps> = ({
               <div className="import-status-row">
                 <CheckCircle2 size={18} className="text-emerald" />
                 <span>
-                  Loaded <strong>{importSummary.fileName}</strong> (Sheet:{' '}
+                  Saved <strong>{importSummary.fileName}</strong> to SQLite (Sheet:{' '}
                   <code>{importSummary.sheetName}</code>) at {importSummary.importedAt}
                 </span>
               </div>
+
+              {importSummary.insertedRecordCount !== undefined && (
+                <p className="muted-text">
+                  {importSummary.insertedRecordCount} new policies,{' '}
+                  {importSummary.updatedRecordCount ?? 0} updated, and{' '}
+                  {importSummary.duplicateRecordCount ?? 0} repeated policy rows deduplicated.
+                </p>
+              )}
 
               <div className="import-stats-grid">
                 <div>

@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-zips/
+data/
 coverage/
 *.xlsx
 *.xls

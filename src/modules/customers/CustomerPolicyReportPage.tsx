@@ -1,19 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Download, Mail, MapPin, Phone, Search, User } from 'lucide-react';
 import { DataTable, type ColumnDef } from '../../components/shared/DataTable';
 import { EmptyState } from '../../components/shared/EmptyState';
-import { groupCustomers, searchCustomers } from '../../services/analyticsService';
+import { ErrorBanner } from '../../components/shared/ErrorBanner';
+import { getCustomerReport } from '../../services/misDatabaseService';
 import { exportCustomerPolicyReport } from '../../services/excelExportService';
 import type {
   CurrencyConfig,
   CustomerGroup,
+  CustomerReportSnapshot,
   GlobalFilters,
   NormalizedMISRecord,
 } from '../../types/mis';
 import { formatCurrency, formatNumber, formatPercent } from '../../utils/formatters';
 
 interface CustomerPolicyReportPageProps {
-  records: NormalizedMISRecord[];
   allRecordsCount: number;
   filters: GlobalFilters;
   currency: CurrencyConfig;
@@ -21,7 +22,6 @@ interface CustomerPolicyReportPageProps {
 }
 
 export const CustomerPolicyReportPage: React.FC<CustomerPolicyReportPageProps> = ({
-  records,
   allRecordsCount,
   filters,
   currency,
@@ -30,12 +30,36 @@ export const CustomerPolicyReportPage: React.FC<CustomerPolicyReportPageProps> =
   const [customerQuery, setCustomerQuery] = useState('');
   const [selectedGroupKey, setSelectedGroupKey] = useState<string>('');
   const [exportMessage, setExportMessage] = useState<string>('');
+  const [report, setReport] = useState<CustomerReportSnapshot | null>(null);
+  const [reportError, setReportError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
-  const allGroups = useMemo(() => groupCustomers(records), [records]);
-  const filteredGroups = useMemo(
-    () => searchCustomers(allGroups, customerQuery),
-    [allGroups, customerQuery]
-  );
+  useEffect(() => {
+    let isActive = true;
+    setIsLoading(true);
+    setReport(null);
+    setReportError('');
+    const timeout = window.setTimeout(() => {
+      getCustomerReport(filters, customerQuery)
+        .then((result) => {
+          if (isActive) setReport(result);
+        })
+        .catch((err: unknown) => {
+          if (isActive) {
+            setReportError(err instanceof Error ? err.message : 'Could not load customer data.');
+          }
+        })
+        .finally(() => {
+          if (isActive) setIsLoading(false);
+        });
+    }, 180);
+    return () => {
+      isActive = false;
+      window.clearTimeout(timeout);
+    };
+  }, [filters, customerQuery]);
+
+  const filteredGroups = report?.customers ?? [];
 
   const selectedCustomer: CustomerGroup | null = useMemo(() => {
     if (!filteredGroups.length) return null;
@@ -51,6 +75,17 @@ export const CustomerPolicyReportPage: React.FC<CustomerPolicyReportPageProps> =
         description="Upload an MIS Excel workbook to search individual customers and inspect multi-policy histories."
         onUploadClick={onOpenUpload}
       />
+    );
+  }
+
+  if (isLoading || !report) {
+    return (
+      <div className="page-stack">
+        <ErrorBanner message={reportError} />
+        <div className="table-empty">
+          {reportError || 'Searching customers in SQLite…'}
+        </div>
+      </div>
     );
   }
 

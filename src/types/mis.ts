@@ -132,6 +132,10 @@ export interface ImportSummary {
   issues: ValidationIssue[];
   previewRows: RawMISRow[];
   importedAt: string;
+  importId?: number;
+  insertedRecordCount?: number;
+  updatedRecordCount?: number;
+  duplicateRecordCount?: number;
 }
 
 export interface GlobalFilters {
@@ -217,4 +221,35 @@ export interface CustomerGroup {
   totalPayoutAmount: number;
   totalPospAmount: number;
   policies: NormalizedMISRecord[];
+}
+
+export interface MISFilterOptions {
+  locations: string[];
+  insuranceCompanies: string[];
+  sectors: string[];
+  taskTypes: string[];
+  bookingMonths: string[];
+}
+
+export interface MISReportSnapshot {
+  records: NormalizedMISRecord[];
+  allRecordsCount: number;
+  kpis: DashboardKPIs;
+  companySummaries: CompanyCommissionSummary[];
+  topCompanies: CompanyCommissionSummary[];
+  sectorPerformance: SectorPerformanceSummary[];
+  companySectorComparison: CompanySectorComparisonRow[];
+  importSummary: ImportSummary | null;
+}
+
+export interface CommissionReportSnapshot {
+  records: NormalizedMISRecord[];
+  allRecordsCount: number;
+  kpis: DashboardKPIs;
+  companyComparison: CompanyCommissionSummary[];
+}
+
+export interface CustomerReportSnapshot {
+  customers: CustomerGroup[];
+  allRecordsCount: number;
 }

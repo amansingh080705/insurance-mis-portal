@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { AuthPage } from './components/auth/AuthPage';
 import { ErrorBanner } from './components/shared/ErrorBanner';
 import { ExcelUploadModal } from './components/shared/ExcelUploadModal';
 import { GlobalFilterBar } from './components/shared/GlobalFilterBar';
@@ -7,65 +8,207 @@ import { CommissionReportPage } from './modules/commission/CommissionReportPage'
 import { CustomerPolicyReportPage } from './modules/customers/CustomerPolicyReportPage';
 import { DashboardPage } from './modules/dashboard/DashboardPage';
 import { PerformanceReportPage } from './modules/performance/PerformanceReportPage';
-import { filterRecords, getFilterOptions } from './services/analyticsService';
 import { parseMISWorkbook } from './services/excelImportService';
+import {
+  getMISFilterOptions,
+  getMISReport,
+  saveMISImport,
+} from './services/misDatabaseService';
+import {
+  getCurrentUser,
+  registerAccount,
+  signIn,
+  signOut,
+  type AuthenticatedUser,
+} from './services/authService';
 import {
   CURRENCY_PRESETS,
   DEFAULT_FILTERS,
   type CurrencyCode,
+  type MISFilterOptions,
+  type MISReportSnapshot,
   type GlobalFilters,
-  type ImportSummary,
   type ModuleId,
-  type NormalizedMISRecord,
 } from './types/mis';
 
 export const App: React.FC = () => {
+  const [user, setUser] = useState<AuthenticatedUser | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authError, setAuthError] = useState('');
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
-  const [records, setRecords] = useState<NormalizedMISRecord[]>([]);
-  const [importSummary, setImportSummary] = useState<ImportSummary | null>(null);
+  const [report, setReport] = useState<MISReportSnapshot | null>(null);
+  const [filterOptions, setFilterOptions] = useState<MISFilterOptions>({
+    locations: [],
+    insuranceCompanies: [],
+    sectors: [],
+    taskTypes: [],
+    bookingMonths: [],
+  });
   const [filters, setFilters] = useState<GlobalFilters>(DEFAULT_FILTERS);
   const [currencyCode, setCurrencyCode] = useState<CurrencyCode>('INR');
   const [uploadOpen, setUploadOpen] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [uploadError, setUploadError] = useState<string>('');
+  const [reportError, setReportError] = useState<string>('');
+  const [isReportLoading, setIsReportLoading] = useState<boolean>(false);
 
   const currency = CURRENCY_PRESETS[currencyCode];
 
-  const filterOptions = useMemo(() => getFilterOptions(records), [records]);
-  const filteredRecords = useMemo(
-    () => filterRecords(records, filters),
-    [records, filters]
-  );
+  useEffect(() => {
+    getCurrentUser()
+      .then(setUser)
+      .catch((err: unknown) => {
+        setAuthError(
+          err instanceof Error
+            ? err.message
+            : 'Authentication service could not be reached. Please try again.'
+        );
+      })
+      .finally(() => setAuthReady(true));
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    let isActive = true;
+    setIsReportLoading(true);
+    setReportError('');
+    getMISReport(filters)
+      .then((result) => {
+        if (isActive) setReport(result);
+      })
+      .catch((err: unknown) => {
+        if (isActive) {
+          setReportError(err instanceof Error ? err.message : 'Could not load saved MIS data.');
+        }
+      })
+      .finally(() => {
+        if (isActive) setIsReportLoading(false);
+      });
+    return () => {
+      isActive = false;
+    };
+  }, [user, filters]);
+
+  useEffect(() => {
+    if (!user) return;
+    let isActive = true;
+    getMISFilterOptions()
+      .then((options) => {
+        if (isActive) setFilterOptions(options);
+      })
+      .catch((err: unknown) => {
+        if (isActive) {
+          setReportError(err instanceof Error ? err.message : 'Could not load database filters.');
+        }
+      });
+    return () => {
+      isActive = false;
+    };
+  }, [user]);
 
   const handleFileSelected = async (file: File) => {
     setIsLoading(true);
     setUploadError('');
     try {
       const result = await parseMISWorkbook(file);
-      setRecords(result.records);
-      setImportSummary(result.summary);
+      await saveMISImport(result.records, result.summary);
       setFilters(DEFAULT_FILTERS);
+      setReport(await getMISReport(DEFAULT_FILTERS));
+      setFilterOptions(await getMISFilterOptions());
+      setReportError('');
+      setUploadError('');
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : 'Failed to parse the uploaded Excel workbook.';
+        err instanceof Error ? err.message : 'Failed to validate and save the Excel workbook.';
       setUploadError(msg);
     } finally {
       setIsLoading(false);
     }
   };
 
+  const handleLogout = async () => {
+    try {
+      await signOut();
+      setUser(null);
+      setReport(null);
+      setFilterOptions({ locations: [], insuranceCompanies: [], sectors: [], taskTypes: [], bookingMonths: [] });
+      setFilters(DEFAULT_FILTERS);
+      setCurrencyCode('INR');
+      setActiveModule('dashboard');
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : 'You could not be signed out. Please try again.'
+      );
+      throw err;
+    }
+  };
+
+  if (!authReady) {
+    return (
+      <main className="auth-loading" aria-live="polite">
+        <span className="auth-loading-mark" />
+        <p>Loading your secure workspace…</p>
+      </main>
+    );
+  }
+
+  if (!user) {
+    return (
+      <AuthPage
+        initialError={authError}
+        onAuthenticated={(authenticatedUser) => {
+          setUser(authenticatedUser);
+          setAuthError('');
+        }}
+        onRegister={registerAccount}
+        onSignIn={signIn}
+      />
+    );
+  }
+
+  if (isReportLoading || !report) {
+    return (
+      <main className="auth-loading" aria-live="polite">
+        <span className="auth-loading-mark" />
+        <p>{reportError || 'Loading saved insurance records from SQLite…'}</p>
+        {reportError && (
+          <button
+            className="btn btn-secondary"
+            onClick={() => {
+              setReportError('');
+              setIsReportLoading(true);
+              getMISReport(filters)
+                .then(setReport)
+                .catch((err: unknown) =>
+                  setReportError(err instanceof Error ? err.message : 'Could not load saved MIS data.')
+                )
+                .finally(() => setIsReportLoading(false));
+            }}
+            type="button"
+          >
+            Retry database connection
+          </button>
+        )}
+      </main>
+    );
+  }
+
   return (
     <LayoutShell
       activeModule={activeModule}
       onSelectModule={setActiveModule}
       onOpenUpload={() => setUploadOpen(true)}
-      importSummary={importSummary}
+      importSummary={report.importSummary}
+      authError={authError}
       currency={currency}
       onChangeCurrency={setCurrencyCode}
+      user={user}
+      onLogout={handleLogout}
     >
+      <ErrorBanner message={reportError} onDismiss={() => setReportError('')} />
       <ErrorBanner message={uploadError} onDismiss={() => setUploadError('')} />
 
-      {records.length > 0 && (
+      {report.allRecordsCount > 0 && (
         <GlobalFilterBar
           filters={filters}
           options={filterOptions}
@@ -76,9 +219,12 @@ export const App: React.FC = () => {
 
       {activeModule === 'dashboard' && (
         <DashboardPage
-          records={filteredRecords}
-          allRecordsCount={records.length}
-          importSummary={importSummary}
+          records={report.records}
+          allRecordsCount={report.allRecordsCount}
+          importSummary={report.importSummary}
+          kpis={report.kpis}
+          topCompanies={report.topCompanies}
+          sectorPerformance={report.sectorPerformance}
           currency={currency}
           onOpenUpload={() => setUploadOpen(true)}
         />
@@ -86,8 +232,8 @@ export const App: React.FC = () => {
 
       {activeModule === 'commission' && (
         <CommissionReportPage
-          records={filteredRecords}
-          allRecordsCount={records.length}
+          availableCompanies={filterOptions.insuranceCompanies}
+          allRecordsCount={report.allRecordsCount}
           filters={filters}
           currency={currency}
           onOpenUpload={() => setUploadOpen(true)}
@@ -96,8 +242,8 @@ export const App: React.FC = () => {
 
       {activeModule === 'performance' && (
         <PerformanceReportPage
-          records={filteredRecords}
-          allRecordsCount={records.length}
+          companySectorComparison={report.companySectorComparison}
+          allRecordsCount={report.allRecordsCount}
           filters={filters}
           currency={currency}
           onOpenUpload={() => setUploadOpen(true)}
@@ -106,8 +252,7 @@ export const App: React.FC = () => {
 
       {activeModule === 'customers' && (
         <CustomerPolicyReportPage
-          records={filteredRecords}
-          allRecordsCount={records.length}
+          allRecordsCount={report.allRecordsCount}
           filters={filters}
           currency={currency}
           onOpenUpload={() => setUploadOpen(true)}
@@ -118,7 +263,7 @@ export const App: React.FC = () => {
         isOpen={uploadOpen}
         onClose={() => setUploadOpen(false)}
         onFileSelected={handleFileSelected}
-        importSummary={importSummary}
+        importSummary={report.importSummary}
         isLoading={isLoading}
         error={uploadError}
       />

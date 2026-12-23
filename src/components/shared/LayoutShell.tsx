@@ -4,6 +4,7 @@ import {
   Coins,
   FileSpreadsheet,
   LayoutDashboard,
+  LogOut,
   Menu,
   Upload,
   Users,
@@ -17,6 +18,7 @@ import {
   type ImportSummary,
   type ModuleId,
 } from '../../types/mis';
+import type { AuthenticatedUser } from '../../services/authService';
 
 interface LayoutShellProps {
   activeModule: ModuleId;
@@ -25,6 +27,9 @@ interface LayoutShellProps {
   importSummary: ImportSummary | null;
   currency: CurrencyConfig;
   onChangeCurrency: (code: CurrencyCode) => void;
+  authError: string;
+  user: AuthenticatedUser;
+  onLogout: () => Promise<void>;
   children: React.ReactNode;
 }
 
@@ -42,6 +47,9 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
   importSummary,
   currency,
   onChangeCurrency,
+  authError,
+  user,
+  onLogout,
   children,
 }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -99,6 +107,26 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
             ))}
           </select>
 
+          <div className="account-menu">
+            <span className="account-name" title={user.email}>
+              {user.fullName}
+            </span>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={async () => {
+                try {
+                  await onLogout();
+                } catch {
+                  return;
+                }
+              }}
+            >
+              <LogOut size={16} />
+              <span>Sign out</span>
+            </button>
+          </div>
+
           <button type="button" className="btn btn-primary" onClick={onOpenUpload}>
             <Upload size={16} />
             <span>{importSummary ? 'Upload New Excel' : 'Upload Excel'}</span>
@@ -130,8 +158,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
           </nav>
 
           <div className="sidebar-footer">
-            <p>Session Privacy Active</p>
-            <small>All Excel parsing and exports run 100% locally in your browser.</small>
+            <p>SQLite Storage Active</p>
+            <small>Imported policies persist in your authenticated local database.</small>
           </div>
         </aside>
 
@@ -139,7 +167,14 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
           <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} />
         )}
 
-        <main className="main-content">{children}</main>
+        <main className="main-content">
+          {authError && (
+            <p className="auth-error" role="alert">
+              {authError}
+            </p>
+          )}
+          {children}
+        </main>
       </div>
     </div>
   );

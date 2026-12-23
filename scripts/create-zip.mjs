@@ -22,11 +22,15 @@ archive.on('error', (err) => {
 archive.pipe(output);
 
 archive.glob('**/*', {
+  dot: true,
   ignore: [
     'node_modules/**',
     'dist/**',
     'dist-zips/**',
+    'data/**',
     '.git/**',
+    '**/*.sqlite',
+    '**/*.sqlite-*',
     '**/*.xlsx',
     '**/*.xls',
     '**/.DS_Store',

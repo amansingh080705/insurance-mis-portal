@@ -1,19 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Download } from 'lucide-react';
 import { DataTable, type ColumnDef } from '../../components/shared/DataTable';
 import { EmptyState } from '../../components/shared/EmptyState';
-import { calculatePerformanceAnalytics } from '../../services/analyticsService';
 import { exportPerformanceReport } from '../../services/excelExportService';
 import type {
   CompanySectorComparisonRow,
   CurrencyConfig,
   GlobalFilters,
-  NormalizedMISRecord,
 } from '../../types/mis';
 import { formatCurrency, formatNumber } from '../../utils/formatters';
 
 interface PerformanceReportPageProps {
-  records: NormalizedMISRecord[];
+  companySectorComparison: CompanySectorComparisonRow[];
   allRecordsCount: number;
   filters: GlobalFilters;
   currency: CurrencyConfig;
@@ -21,18 +19,13 @@ interface PerformanceReportPageProps {
 }
 
 export const PerformanceReportPage: React.FC<PerformanceReportPageProps> = ({
-  records,
+  companySectorComparison,
   allRecordsCount,
   filters,
   currency,
   onOpenUpload,
 }) => {
   const [exportMessage, setExportMessage] = useState('');
-  const companySectorComparison = useMemo(
-    () => calculatePerformanceAnalytics(records, 'highestPolicies').companySectorComparison,
-    [records]
-  );
-
   if (allRecordsCount === 0) {
     return (
       <EmptyState
@@ -107,7 +100,7 @@ export const PerformanceReportPage: React.FC<PerformanceReportPageProps> = ({
         <button
           type="button"
           className="btn btn-primary"
-          disabled={records.length === 0}
+          disabled={companySectorComparison.length === 0}
           onClick={handleDownload}
         >
           <Download size={16} />
